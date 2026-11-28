@@ -32,7 +32,7 @@ TOF_EDGES = np.unique(
 
 # Ion TOF: 200-4500 ns, bins of 5 ns.
 # Extended to include ethanolamine and glycine parent ions.
-ION_TOF_EDGES = np.arange(2000, 45000 + 1, 50)
+ION_TOF_EDGES = np.arange(2000, 40000 + 1, 100)
 
 # Automatic GMD bins (uJ).
 GMD_EDGES           = None
@@ -52,10 +52,10 @@ TRIM_END   = 3
 
 OUTPUT_SUFFIX = "static"
 
-# Gotthard / VLS aggregation.
-# VLS_CROP_ROI  = (250, 630)
+#Gotthard / VLS aggregation.
+VLS_CROP_ROI  = (250, 630)
 
-# VLS_BACKGROUND = {"type": "auto", "roi": (100, 101)}
-# VLS_CM_PIXELS  = (650, 800)
-# VLS_BAD_PIXELS = [0, 1, 291, 292, 679, 680, 681, *range(832, 864)]
-# VLS_RAW_RUN    = None
+VLS_BACKGROUND = {"type": "auto", "roi": (100, 101)}
+VLS_CM_PIXELS  = (650, 800)
+VLS_BAD_PIXELS = [0, 1, 291, 292, 679, 680, 681, *range(832, 864)]
+VLS_RAW_RUN    = None
