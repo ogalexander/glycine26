@@ -1,20 +1,27 @@
 # Handover — AcH delay scans, argon controls and ethanol comparison
 
-FLASH2 beamtime **11024642**, `gas-vls`, **27 Nov 2026**.
+FLASH2 beamtime **11024642**, `gas-vls`, **27 Nov 2026; updated 28 Nov**.
 
 This is the daytime-to-night-shift analysis handover. It covers the
-three notebooks below, rather than repeating the previous `HANDOVER.md`.
+original three notebooks below and the five additions/updates in §8,
+rather than repeating the previous `HANDOVER.md`.
 It is written mainly for the receiving Claude Code agent, with enough
 context for a colleague to inspect the calculations and continue them.
 
 **Evidence:** the notebook source, saved text outputs and selected saved
-figures were inspected. Beamtime H5 files are absent from this checkout;
-the analyses were not rerun on real data for this handover. Saved outputs
+figures were inspected for the original 27 Nov handover. The 28 Nov
+update in §8 uses current notebook source and saved text/table outputs;
+the analyses were not rerun on real data for either handover. Saved outputs
 include several different executions and file selections. Treat the
 numbers below as labelled snapshots, not one consistent Run All result.
 The source defines what the next execution will calculate.
 
-**To add before sending — scientist's conclusions / shift priorities:**
+**28 Nov continuation:** read §8 first for background estimates,
+third-harmonic controls, molecule comparison and spike-classification
+checks. Sections 2–7 retain the labelled 27 Nov snapshots and issues;
+their settings do not describe the selections in the new notebooks.
+
+**Scientist's conclusions / shift priorities still to supply:**
 
 - [Add physical conclusions and preferred interpretation here.]
 - [Add acquisition priorities, setup changes and any confirmed time zero.]
@@ -542,8 +549,242 @@ validate subsequent live edits to the updated notebook.
    errors and the naive acquisition-time extrapolations are not enough
    to establish a dynamical signal.
 
-At drafting time the three notebooks and `AGENTS.md` are **untracked in
-this checkout**. Include them explicitly when preparing the push; a
-tracked-files-only commit would omit them. This handover preparation did
-not modify the notebooks, pipeline or beamtime data and did not commit
-or push anything.
+The earlier untracked-file note described the 27 Nov drafting state.
+For the 28 Nov repository state and remaining config files, see §8.6.
+This handover update does not modify notebooks, pipeline or beamtime
+data and does not commit or push anything.
+
+---
+
+## 8. Daytime update — 28 Nov: background, spike quality and comparisons
+
+### 8.1 New notebook map and evidence
+
+All notebooks are in `analysis/notebooks/`. This update records source
+settings and saved results, not a fresh-kernel validation. The five
+notebooks passed Python syntax checks during the preceding review;
+that does not establish correct execution order or scientific validity.
+
+| Notebook | New work / present selection |
+|---|---|
+| [`inspect_background_energy_delay.ipynb`](analysis/notebooks/inspect_background_energy_delay.ipynb) | Background run 60658: energy/delay coverage, monitor checks, spectra, partial-yield XAS, Ar fits, recorded covariance, and matched background subtraction from AcH 266.7 eV long scan 4 |
+| [`compare_delay_scan_groups.ipynb`](analysis/notebooks/compare_delay_scan_groups.ipynb) | Pooled fixed-energy static or delay acquisitions; currently regular versus third-harmonic AcH at 266.7 eV |
+| [`compare_three_molecules.ipynb`](analysis/notebooks/compare_three_molecules.ipynb) | Shared selections for integrated and shot-level comparisons; ethanol at 271.5 eV and AcH at 268.2 eV; ethanolamine not configured |
+| [`inspect_gotthard_double_spikes_signal_quality.ipynb`](analysis/notebooks/inspect_gotthard_double_spikes_signal_quality.ipynb) | Dark/SNR checks, injected single/double spectra, cut sensitivity, candidate review and classification stability; AcH 274.2 eV long scan 3 |
+| [`undulator_scan_aggregates.ipynb`](analysis/notebooks/undulator_scan_aggregates.ipynb) | Added separate AcH/background energy-scan comparison with ready-corrected electrons and recorded ions |
+
+### 8.2 Background run 60658 and subtraction from AcH
+
+Input stem: `Background_delay_scan_265_277eV_2811034408`.
+The nominal photon-energy scan is 265–277 eV in 0.5 eV steps, acquired
+during one slow SDU sweep. The saved coverage diagnostic gives
+**−1.0507 to +0.9854 fs**, with only **56/625** occupied energy–delay
+cells. Photon energy, delay and acquisition order are coupled. The
+energy and TR files are projections of the same scan, not independent
+fixed-energy delay measurements.
+
+The saved energy load uses `_aggregates_energy_20gmd.h5`:
+**24 energy × 20 GMD bins, 5,181,575 shots**. The TR file has
+**5 GMD × 7 delay bins, 5,644,779 shots**. Energy-validity cuts can
+give different populations. The current top-level settings are
+`USE_READY=False`, `MONITOR='vls'`, `RUN_COVARIANCE=True`,
+`MIN_SHOTS=300`. Covariance uses recorded moments and a 6 ns pair
+exclusion. Of 24 attempted Ar doublet fits, **6 were accepted**; these
+are exploratory apparent-binding-energy checks, not an independent
+absolute photon-energy calibration.
+
+The subtraction section has its own settings: **recorded electrons,
+GMD normalisation**, `BG_SCALE=1`, `COMMON_GMD_BINS=True`. It selects
+`AcH_long_delay_scan_4_266.7eV_2810942132_aggregates_tr.h5`.
+Background spectra are interpolated between **266.25 and 266.75 eV**
+with weights **0.1 and 0.9**, then interpolated versus the actual mean
+GMD of each sample cell. No GMD extrapolation is used. All five sample
+GMD bins have common support over the populated delays; the saved
+selection retains **2,374,684 / 2,374,684 shots (100%)**.
+
+Saved integrated yields, in recorded electrons per GMD µJ:
+
+| Electron ROI (eV) | Sample | Matched background | Residual | Background/sample |
+|---|---:|---:|---:|---:|
+| Total, 0–290 | 5.51821 | 2.38786 | 3.13034 | 43.27% |
+| Fast, 210–285 | 1.83866 | 0.06012 | 1.77854 | 3.27% |
+| Reference, 10–40 | 0.51313 | 0.03292 | 0.48021 | 6.42% |
+| Candidate Ar photoelectrons, 13–23 | 0.34015 | 0.01682 | 0.32333 | 4.95% |
+| Molecular valence region, 230–265 | 1.32405 | 0.04248 | 1.28157 | 3.21% |
+
+**Main finding:** under this matching and scale assumption, the
+background is substantial in the total electron yield but only a few
+percent in the fast/valence windows. Do not apply the 43% total fraction
+to those windows. The subtraction is a model based on cell-mean GMD
+matching and transfer between acquisitions, not a measured molecular
+cross section or proof of a background-free residual.
+
+The notebook also plots original/subtracted delay traces, scales
+`[0, 0.5, 0.8, 1, 1.2]`, and VLS/GMD consistency. No quantitative
+conclusion that subtraction removes temporal structure is established
+by the saved text. Inspect the scale dependence before interpreting it.
+The residual spectrum uses a log axis, which hides non-positive values;
+inspect the signed residual when assessing oversubtraction. The plotted
+spectral background-fraction axis stops at 15%, so it is not a bound on
+the full spectral fraction.
+
+### 8.3 Regular versus third-harmonic AcH control
+
+`compare_delay_scan_groups.ipynb` currently selects the long AcH scan
+above and `AcH_short_delay_scan_3rd_266.7eV_2810996094`.
+It pools recorded counts and exposures before division; it applies
+neither dead-time correction nor unit-area normalisation. Different
+delay grids can be integrated without interpolating them.
+
+| Saved quantity | Regular AcH | Third-harmonic control |
+|---|---:|---:|
+| Selected shots | 2,374,684 | 1,130,084 |
+| Recorded electrons | 2,728,805 | 1,167 |
+| Recorded ions | 1,316,961 | 645 |
+| GMD exposure (µJ) | 494,509.3 | 218,536.5 |
+| Mean VLS (10⁴ ADU/shot) | 0.5625 | 0.004606 |
+| Delay-bin centres (fs) | −3.89 to 58.33 | −14.86 to 14.86 |
+
+The control has very low recorded electron/ion counts compared with
+the regular scan. Its VLS crop is also weak; this comparison does not
+measure the third-harmonic photon fraction. The scans cover different
+delays and conditions. The control is distinct from the energy-scan
+background in §8.2 and should not replace it without justification.
+
+Current electron panels are selected by `PLOT_NORMALISATIONS=[1, 3]`
+(GMD and per shot). `SHOW_VLS=True` loads VLS, but a VLS panel requires
+including `2` in that list. The prose still describes an older panel
+layout. `RUN_DELAY_DIAGNOSTIC=False`; its saved diagnostic group and
+the `DELAY_RANGES` entries refer to other acquisitions and must be
+retargeted before enabling them. Saved execution counts are out of
+order; rerun from a fresh kernel for a consistent figure set.
+
+### 8.4 Molecular comparison and ethanolamine preparation
+
+Use `compare_three_molecules.ipynb` for the new extensible comparison.
+It accepts fixed-energy static or TR first moments and uses one
+`selected_files` mapping, including `EXCLUDE_FILES`, in both the
+integrated and sampled shot-level sections. **This addresses the file-
+selection inconsistency described in §4.3 for the older
+`acet_vs_ethanol.ipynb`; it does not fix that older notebook itself.**
+
+The current comparison still contains only the same three ethanol
+271.5 eV and three AcH 268.2 eV scans. `Ethanolamine=None` is explicitly
+skipped; there is no ethanolamine result yet. Settings:
+`MONITOR='vls'`, `USE_READY=True`, `TAU_NS=6`, ROI 220–263 eV.
+Ions remain recorded. The enabled matched-intensity section samples
+every twentieth retained train and compares recorded hits only.
+
+Saved pooled corrections are **1.021× total / 1.092× ROI** for ethanol
+and **1.044× total / 1.137× ROI** for AcH. Corrected ROI yields per shot
+are **0.2332 versus 0.3368**; per VLS unit they are **0.3005 versus
+0.5209**. Recorded ions per shot are **0.3096 versus 0.4588**.
+These support the earlier observation of larger AcH fast-window yield
+in this selection, with a strong dependence of the ratio on monitor
+choice. Different photon energies and gas conditions still prevent
+interpreting these directly as cross-section ratios. Add the actual
+ethanolamine input and verify its KE windows/detector load before using
+this notebook to choose sample heating or compare all three molecules.
+
+### 8.5 Gotthard spike quality: candidate fractions are cut-dependent
+
+Selection: `AcH_long_delay_scan_3_274.2eV_2810741198.h5`, every tenth
+train (**2,509/25,090**), bunch slots 2–99, GMD ≥0.02 µJ.
+The saved classification contains **240,357 eligible shots**:
+
+| Class | Shots | Fraction of eligible shots |
+|---|---:|---:|
+| Weak/noisy | 129,440 | 53.85% |
+| Single | 109,451 | 45.54% |
+| Double | 189 | 0.079% |
+| Multi (3+) | 3 | 0.0012% |
+| Borderline/ambiguous | 1,274 | 0.53% |
+
+Double/(single+double) is **0.17%**, a different denominator from all
+eligible shots. All saved weak/noisy classifications fail the signal
+gate; none pass it and then fail to find a strict peak. Most failures
+are at low GMD. The independent 1,000-frame dark check has no passing
+frames at its saved threshold (~68.43 ADU); zero observed passes is not
+proof of zero false positives. Smaller diagnostic subsets have their
+own dark thresholds (~67.57 ADU), so do not treat every section as the
+same dark-sample calculation.
+
+New tests separate whole-shot SNR from per-peak height, inject known
+single/double shapes into measured dark spectra, inspect all accepted
+doubles, and vary settings on experimental shots. Injection templates
+have median FWHM **24.1 pixels**. Across the tested experimental-template
+grid, matched recovery is **0%** for legacy `sep17`, **41.85%** for
+`sep60`, and **59.79%** for `width80`; the last configuration recovers
+**68.33%** for Gaussian templates. These are averages over that
+simulation grid, not measured detector efficiencies for the FEL.
+Lowering prominence can improve recovery while creating false pairs;
+the experimental `prom1.5` control reports **5.75%** false double/multi
+classifications averaged over the tested control cases.
+
+**Main limitation:** only **25/189** current doubles remain doubles
+across the tested local variations; **4,115/4,583** sampled singles
+remain singles. Candidate double separation has a median **32 pixels**,
+and the weaker-peak prominence/noise median is only **2.674**. This is
+a rare, threshold-sensitive class. The tiny overall changed fraction
+under some variations hides large relative changes in the double class.
+Review candidate pages and injection/stability checks before using
+these labels to select electron/ion data. A resolved spectral lobe is
+not proof of a single temporal pulse.
+
+Current source uses a 5σ signal gate, SG window 9, maximum pair
+separation 60 pixels, maximum peak width 80 pixels and strict prominence
+2.5σ. `SAVE_CSV=False`; no classification export is requested by the
+default settings. Use `TRAIN_STEP=1` and rerun after settling the cuts
+before quoting full-acquisition fractions.
+
+### 8.6 Undulator/background comparison, repository state and next steps
+
+The added comparison in `undulator_scan_aggregates.ipynb` reads AcH
+run 60612 and the **five-GMD-bin** background energy aggregate. It uses
+VLS normalisation and requires both matching ready files at 6 ns;
+ions are recorded. It pools supported cells (`CMP_MIN_SHOTS=300`) and
+uses common outer TOF coverage with native calibrated widths.
+
+**The energy grids do not match:** saved output reports no identical
+populated bins. In the requested 270.5–277 eV range, AcH contributes
+14 bin centres at 270.5, 271.0, …, 277.0 eV (**7,151,143 shots**),
+whereas background contributes 13 at 270.75, 271.25, …, 276.75 eV
+(**2,624,636 shots**). The current plots retain native grids without
+interpolation. They are a comparison, not bin-by-bin subtraction or an
+exactly matched energy average.
+
+The notebook retains a saved `FileNotFoundError` in the earlier
+photon-energy-calibration cell for the joined AcH combined file. It
+also starts with an unrelated hard-coded ethanol timing diagnostic,
+and retains exploratory/duplicated plotting cells. The later successful
+comparison output does not establish a clean Run All. Reconcile paths
+and the intended selection, then restart before presenting it as ready.
+
+Repository snapshot at this update: commit **`16a8905`**,
+`background, spikes, ethanolam. preparation`. The four new notebooks
+are tracked and clean; `undulator_scan_aggregates.ipynb` still has local
+changes. These three background configs remain **untracked** and must
+be included explicitly if the recipient needs to reproduce aggregates:
+
+- `analysis/configs/aggregates_background_energy.py`: measured-energy
+  edges 265–277 eV at 0.5 eV spacing, five GMD percentile bins.
+- `analysis/configs/aggregates_background_energy_20gmd.py`: same energy
+  edges, twenty GMD bins, `OUTPUT_SUFFIX='_20gmd'`.
+- `analysis/configs/aggregates_background_delay.py`: seven stage bins
+  from −3150 to 3000 (about 0.307 fs/bin), five GMD bins.
+
+Their actual energy edges give 24 bins; the inline comment claiming
+39 bins is stale. Do not confuse these edges with the AcH energy grid.
+
+Priorities for the next shift:
+
+1. Verify the background transfer/scale, common GMD support and monitor
+   response; inspect signed residuals and scale-dependent delay traces.
+2. Settle spectral spike cuts using recovery and stability together,
+   inspect the rare candidates, then rerun the intended full dataset.
+3. Supply the ethanolamine files and verify acquisition conditions;
+   retain the shared file selection for intensity matching.
+4. Reconcile the undulator energy grids before any pointwise
+   subtraction; fix its restart/path issues and rerun from a fresh kernel.
+5. Retain the unresolved 27 Nov covariance-order and argon-control
+   issues in §6; the new notebooks do not resolve them automatically.
