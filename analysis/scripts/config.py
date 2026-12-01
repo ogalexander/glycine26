@@ -47,7 +47,7 @@ from pathlib import Path
 # Beamtime identity — change these (and only these) for a new beamtime.
 # ---------------------------------------------------------------------------
 
-BEAMTIME_ID:   str = "11024642"
+BEAMTIME_ID:   str = "11024648"
 BEAMTIME_YEAR: str = "2026"
 BEAMLINE_HALL: str = "fl24"
 

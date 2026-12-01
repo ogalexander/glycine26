@@ -1086,8 +1086,8 @@ _SETWL_VALUE = data_loading.SET_WAVELENGTH_VALUE
 # config.TRAIN_LENGTH / config.VLS_OFFSET (101 / 2: 100 pulses, Gotthard
 # lines 2-101; runs with fewer pulses leave the trailing GMD slots NaN). Config 2
 # (liquid arm, previous beamtime) kept the full 110 Gotthard lines, unshifted.
-_DEFAULT_TRAIN_LENGTH = {1: config.TRAIN_LENGTH, 2: 110}
-_DEFAULT_VLS_OFFSET   = {1: config.VLS_OFFSET, 2: 0}
+_DEFAULT_TRAIN_LENGTH = {1: config.TRAIN_LENGTH, 2: config.TRAIN_LENGTH}
+_DEFAULT_VLS_OFFSET   = {1: config.VLS_OFFSET, 2: config.VLS_OFFSET}
 # Rows per chunked write. Config 1 drops to the smaller size when the run
 # carries VLS (each row is then train_length x 1280 float32 ≈ 0.5 MB).
 _DEFAULT_CHUNK_SIZE     = {1: 1000, 2: 200}
@@ -1099,7 +1099,7 @@ _DEFAULT_CHUNK_SIZE_VLS = 200
 # train_length=110 bunch axis and the remainder is NaN. ``None`` means
 # "use every bunch slot", matching the cfg 1 layout where GMD spans the
 # whole train.
-_DEFAULT_DATA_BUNCHES = {1: None, 2: 101}
+_DEFAULT_DATA_BUNCHES = {1: None, 2: None}
 
 
 def _raw_h5_has(h5_path, *keys) -> bool:
