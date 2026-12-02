@@ -2034,6 +2034,74 @@ def main(config_no, measurement_name, run_no, output_path=None,
         else:
             print("nominal_energy : no set-wavelength records in raw H5; NaN.")
 
+        # --- Tunnel GMD, aligned by train ID --------------------------
+        master_tID = tID_dset[:]
+
+        gmd_tunnel_dset = f_out.create_dataset(
+            "gmd_tunnel",
+            shape=(n_rows, train_length),
+            maxshape=(None, train_length),
+            dtype=np.float32,
+            fillvalue=np.nan,
+        )
+
+        tunnel_paths = (
+            "/FL2/Photon Diagnostic/GMD/Pulse resolved energy/energy tunnel",
+            "/FL2/Photon Diagnostic/GMD/Pulse resolved energy/tunnel",
+        )
+
+        tunnel_matched = np.zeros(n_rows, dtype=bool)
+
+        for fp in h5_paths:
+            with h5.File(fp, "r") as f:
+
+                for path in tunnel_paths:
+                    if path + "/index" in f and path + "/value" in f:
+                        break
+                else:
+                    continue
+
+                src_tID = f[path + "/index"][:]
+                values = f[path + "/value"]
+
+                # Channel 0 contains pulse-resolved intensity
+                if values.ndim == 3:
+                    n = min(values.shape[2], _data_n)
+                    src_gmd = values[:, 0, :n]
+
+                elif values.ndim == 2:
+                    n = min(values.shape[1], _data_n)
+                    src_gmd = values[:, :n]
+
+                else:
+                    continue
+
+                # Align to the train IDs in the combined H5
+                matched, src_pos = data_loading._align_by_tID(
+                    src_tID, master_tID
+                )
+
+                dst_pos = np.flatnonzero(matched)
+
+                # Keep the first occurrence of overlapping trains
+                keep = ~tunnel_matched[dst_pos]
+
+                dst_pos = dst_pos[keep]
+                src_pos = src_pos[keep]
+
+                if len(dst_pos):
+                    gmd_tunnel_dset[dst_pos, :n] = src_gmd[src_pos]
+                    tunnel_matched[dst_pos] = True
+
+        gmd_tunnel_dset.attrs["channel"] = 0
+
+        print(
+            f"gmd_tunnel     : "
+            f"{tunnel_matched.sum()}/{n_rows} trains matched."
+        )
+
+    
+
     # --- Completion summary ----------------------------------------
     print(f"\n=== {output_path.name} written successfully ===")
     n_skipped_total = sum(n_skipped_overlap.values())

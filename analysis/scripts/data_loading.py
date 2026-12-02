@@ -300,10 +300,15 @@ def load_raw_h5(
 
     if config not in (1, 2):
         raise ValueError(f"config must be 1 or 2, got {config!r}")
+    # if train_length is None:
+    #     train_length = path_config.TRAIN_LENGTH if config == 1 else 100
+    # if vls_offset is None:
+    #     vls_offset = path_config.VLS_OFFSET if config == 1 else 0
     if train_length is None:
-        train_length = path_config.TRAIN_LENGTH if config == 1 else 100
+        train_length = path_config.TRAIN_LENGTH
     if vls_offset is None:
-        vls_offset = path_config.VLS_OFFSET if config == 1 else 0
+        vls_offset = path_config.VLS_OFFSET
+
     train_step = max(1, int(train_step))
 
     def _file_order_key(path_str: str):
