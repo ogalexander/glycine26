@@ -1,8 +1,10 @@
 # Water beamtime handover 01
 
-FLASH2 FL24 proposal **11024648**, branch **`water`**. Snapshot of the initial static transmission analysis for the acquisitions of 2 December 2026.
+FLASH2 FL24 proposal **11024648**, branch **`water`**. Initial static transmission analysis from 2 December 2026, updated on 3 December for YAG-only commissioning.
 
-**Start with [static_xas_raw.ipynb](analysis/notebooks/static_xas_raw.ipynb).** It reads the water-sheet and no-sheet runs directly and has been exercised on both full acquisitions. The detector background is the main open issue. Changing the pedestal shifts the pooled absorbance far more than switching between shot and train analysis. The current result does not establish a pedestal-independent water absorption signal.
+**For the move to 1 MHz within the train, start with [yag_camera_xas_clean.ipynb](analysis/notebooks/yag_camera_xas_clean.ipynb).** It uses one camera frame per train and does not require Gotthard data. The first 400-pulse acquisition still needs a check that hall GMD covers the camera exposure.
+
+For the earlier single-energy Gotthard comparison, use [static_xas_raw.ipynb](analysis/notebooks/static_xas_raw.ipynb). It reads the water-sheet and no-sheet runs directly and has been exercised on both full acquisitions. Changing the pedestal shifts the pooled absorbance far more than switching between shot and train analysis. The current result does not establish a pedestal-independent water absorption signal.
 
 ## 1. Runs and acquisition
 
@@ -91,10 +93,44 @@ The attenuation comparison section labels the following runs. Treat the labels a
 
 The notebook also labels 60712 as polished with Gotthard away from D. Use the corrected spectra comparison, spectral evolution blocks and GMD–Gotthard plots to see whether runs are comparable. The saved load and pedestal outputs for 60714 show 1,375 trains with 100 lit shots and one aligned dark frame per train. Other saved outputs have mixed execution counts. In particular, a saved offset scan reports its best correlation near zero. That scan provides no reliable offset estimate for its own data selection. Use the raw signal pattern and the independent +2 check for 60718/60719. This handover reviewed the conditions notebook source and saved outputs. It did not rerun the full attenuation diagnostic.
 
-## 6. Next shift priorities
+## 6. Clean YAG camera transmission
 
-1: Two independent no sample references, which should show no absorption between them. 
-1. **Check the reference and spectral stability.** Inspect the sample and no-sheet spectra in matched GMD bins, along with COM, bandwidth, and their drift. Use a prespecified well-illuminated pixel region when interpreting pixel ratios. Repeat with neighbouring ROIs and background strips. If more acquisitions are available, compare independent pairs and train blocks.
-2. **Investigate the line-102 sensitivity.** Compare lines 102, 103 and 104 individually across the two runs and over time. Check line-specific structure in the signal ROI after common-mode subtraction. Compare a run-averaged three-line trailing pedestal with the corresponding per-train three-line pedestal to isolate train averaging under an identical dark-line selection. Keep the shot mask fixed.
-3. **Record the acquisition settings before extending to scans.** Confirm the harmonic setting and filtering, Gotthard energy calibration, and reference geometry from the logbook. Establish the static transmission baseline before interpreting delay dependence.
-4. **Resume combined-H5 processing when the local DAQ and decoder are available.** Verify config 2 channel mapping, alignment, calibration and units before analysing liquid eTOF. The historical argon calibration used the gas arm, and liquid-arm argon access is still unverified.
+[yag_camera_xas_clean.ipynb](analysis/notebooks/yag_camera_xas_clean.ipynb) is the camera-only version of sections 1–6 of [yag_camera_xas.ipynb](analysis/notebooks/yag_camera_xas.ipynb). It retains integrated transmission, GMD-resolved absorbance, block-bootstrap uncertainties and a sheet-off null when two comparable references are selected. It adds camera clipping, monitor response and background-strip diagnostics. The original notebook contains the earlier Gotthard pairing and filter-dependent analysis.
+
+The clean copy defaults to **60731 sheet-on / 60734 sheet-off**, both with **200 nm Al** and 100 stored hall-GMD slots, on the shared nominal **528.0–534.0 eV** grid at **0.30 eV** spacing. Set `SHEET_ON`, `SHEET_OFF`, `STEPS_EV` and `EXPECTED_BUNCHES` in section 1 for the new acquisition. Keep the filter, camera exposure, gain and camera geometry matched across each comparison.
+
+The loader aligns the camera frame and hall GMD by train ID, sums the recorded GMD bunch values and keeps signed ROI integrals. After matching energy and GMD coverage, it pools the signal and exposure within bins before forming the sample/reference ratio and **A = −ln T**. This is a train-integrated YAG measurement. The hall channel is in native arbitrary units and its sum is a proxy for incident third-harmonic exposure. The block bootstrap gives sampling uncertainty conditional on the selected acquisitions and matched bins.
+
+| Camera check | How to use it |
+| --- | --- |
+| Clipping and headroom | The loader rejects a frame if any pixel in the extraction band reaches **255 ADU**. The separately sampled raw diagnostic shows 255 ADU counts, near-ceiling counts (default **245 ADU**) and peak-pixel percentiles by energy and GMD **before** rejection. The band includes the ROI, strips and gaps between them. |
+| GMD response | Set `RESPONSE_ENERGIES_EV` for detailed views. Inspect the fit over all accepted frames at each plateau, binned residuals and signal per summed GMD. A response change below 255 ADU can reflect detector compression, beam motion or harmonic-fraction changes. |
+| ROI and strips | The signal ROI is `(105, 135, 57, 85)` in half-open `(x0, x1, y0, y1)` coordinates. Local strips use x positions `75:95` and `145:165`. Outer strips use `65:85` and `155:175`. All use the ROI's y rows. Inspect the sheet-off mean image and line profile for spot containment and leakage. Compare the strip estimates versus GMD and the residual RMS on held-out time blocks. |
+| Reference test | The residual-noise plots compare local and outer strips on the same accepted frames. With two comparable sheet-off inputs, the final null plot compares apparent absorbance for the raw ROI and both background corrections. |
+
+### Using the per-train H5 caches
+
+The notebook manages the files under `processed/combined/yag_camera_cache/`. From a fresh kernel, run sections 1–2. Section 2 prints `cache hit` for a matching run and `cache saved` after extracting and saving a new one. Each cache contains the accepted train IDs, hall GMD sums, raw and corrected ROI sums, nominal fundamental energies and extraction counts. Sharing the notebook requires [yag_camera_cache.py](analysis/scripts/yag_camera_cache.py) along with the normal repository configuration.
+
+| Setting or change | What to run |
+| --- | --- |
+| `CACHE_MODE = "auto"` | Use the default. Section 2 automatically loads matching caches and extracts any missing runs. |
+| `CACHE_MODE = "rebuild"` or `"off"` | `"rebuild"` refreshes the cache from raw images. `"off"` runs without cache reads or writes. |
+| Change runs or the nominal energy grid | Rerun sections 1–2, then the analysis sections. The energy grid is applied after loading the cached ROI sums, so changing only the grid reuses them. |
+| Change GMD bins with the same runs and energy grid loaded | Change the bin setting and rerun sections 3–6. |
+| Change ROI, side strips, frame stride, expected GMD slot count or source files | Rerun sections 1–2. These settings determine the cache identity, so a change can trigger a fresh extraction. |
+
+The pre-cut image and clipping diagnostics read a thinned sample separately. Set `RUN_RAW_CAMERA_CHECKS = False` when replotting an already checked acquisition from cache.
+
+For a fixed-energy delay scan, run sections 1 and 7 of the clean notebook. Enter the run-to-SDU-log mapping and the recorded harmonic energy in section 7. The camera cache is shared with the energy analysis. Delay is joined by train ID each time, so changing delay edges or the reference window reuses the camera sums. The delay axis stays in the logged stage units until the signed conversion and time zero are supplied. Choose same-energy sheet-off runs for apparent absorbance or an explicit delay window for differential absorbance. The configured SDU log directory was absent at the time of the check.
+
+**Validation.** The clean notebook ran on Maxwell for 60731/60734 using the full per-train ROI caches and a raw camera check at stride 25. The loader reported **0 clipped frames out of 50,602 valid-GMD frames in 60731** and **0 out of 26,407 in 60734**. The pre-cut sample had 99th-percentile frame maxima of about **65 and 66 ADU** in the extraction band, respectively. Those results describe the earlier 100-slot camera settings. A synthetic 400-slot test recovered the imposed absorbance, identified injected ROI and outer-strip clipping, rejected the clipped frames and exercised the two-reference background null. Real 1 MHz data were not validated in that test.
+
+## 7. Important tasks to attempt
+
+1. **Commission the 400-pulse train measurement.** On the first settled 1 MHz run, confirm the stored GMD slot layout, positive-slot coverage, camera exposure window and train-ID alignment. Use `EXPECTED_BUNCHES = 400` only once the stored hall sum is shown to cover the pulses integrated by the camera. If it records fewer slots, establish the whole-train exposure from a verified monitor before using GMD normalisation.
+2. **Check camera headroom on a short sheet-off run.** Inspect clipping by energy and GMD, near-ceiling counts, and the residuals across the full accepted GMD range. Record exposure, gain, filter and beam settings. Inspect the mean image at the brightest settings and check that the ROI contains the spot and neither background strip picks up its wings.
+3. **Acquire two independent no-sheet references under the same 400-pulse conditions as the sheet-on data.** Use their null and the train-block bootstrap to compare reference instability and counting precision separately with **35 mOD**, defined here as **0.035 in natural-log absorbance**. Compare raw per-frame yields and GMD-normalised yields before interpreting an intensity dependence.
+4. **Test ROI and background changes on held-out sheet-off data.** Keep the rectangle as the baseline. Test local versus outer strips and, if the spot warrants it, a fixed circle or ellipse with margin for beam motion. Compare collected signal, train-block noise, and the null on the same population. The [YAG ROI preview](analysis/notebooks/yag_camera_roi.ipynb) is available for checking the spot before changing the extraction.
+5. **Establish reproducibility before extending to delay or nonlinear absorption.** Check repeat scans, acquisition-time drift, harmonic setting and filter leakage. Where comparing older Gotthard scans, check matched GMD, COM and bandwidth, verify the pixel calibration for each detector position, and investigate line-102 sensitivity using an identical trailing-line selection and shot mask.
+6. **Resume combined-H5 and liquid eTOF work when the local DAQ and decoder are available.** Verify config 2 mapping, timing alignment and liquid-arm calibration. The historical argon calibration used the gas arm. Liquid-arm argon access remains unverified.
